@@ -1,4 +1,4 @@
-import { createHmac } from "crypto";
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 
 import { type SlackUser } from "./user";
 
@@ -23,6 +23,12 @@ export function getMessageSignature(
   const payload = [version, timestamp, body].join(":");
   const hash = createHmac("sha256", secret).update(payload).digest("hex");
   return `${version}=${hash}`;
+}
+
+/** Constant-time string comparison (hashing first, so lengths never matter) */
+function safeEqual(a: string, b: string): boolean {
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(a), digest(b));
 }
 
 export type ValidationResult =
@@ -75,7 +81,7 @@ export function validateTeamJoinEvent(args: {
     messageBody,
     signingSecret,
   );
-  if (expectedSignature !== computedSignature) {
+  if (!safeEqual(expectedSignature, computedSignature)) {
     return "signature_mismatch";
   }
 
